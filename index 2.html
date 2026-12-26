@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prática">
+<meta name="theme-color" content="#12131a">
+<title>Prática</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#12131a;color:#eef0f5;font:15px -apple-system,system-ui,sans-serif}
+main{max-width:430px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 14px 50px}
+section{background:#1b1d27;border:1px solid #2d3040;border-radius:20px;padding:18px;margin-bottom:14px}
+h1,h2{margin:0 0 10px;font-size:19px}
+.mut{color:#9aa0b4;font-size:13px}
+input{background:#12131a;border:1px solid #343849;color:#eef0f5;border-radius:11px;padding:12px;font-size:16px;width:100%;min-width:0}
+button{border:0;border-radius:11px;padding:12px 14px;background:#8b7cf6;color:#fff;font-weight:700;font-size:14px}
+.ghost{background:none;border:1px solid #343849;color:#eef0f5}
+.row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:30px}
+.split{display:flex;justify-content:space-between;align-items:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:12px}
+.cal button{background:none;padding:7px 0;color:#eef0f5;font-weight:500;min-height:46px}
+.cal button.sel{outline:2px solid #fff}
+.dots{display:flex;justify-content:center;gap:3px;height:6px;margin-top:4px}
+.dots i{width:6px;height:6px;border-radius:6px}
+.ex{display:flex;gap:10px;align-items:center;border:1px solid #2d3040;border-radius:11px;padding:11px;margin-top:8px}
+.ex label{flex:1;display:flex;gap:10px;align-items:center}
+.ex input{width:22px;height:22px;flex:none;accent-color:#f5a65b}
+.x{background:none;color:#9aa0b4;padding:4px 8px}
+</style>
+</head>
+<body>
+<main>
+<section><h1>Prática</h1><div class="mut" id="sum"></div><div class="stats" id="stats" style="margin-top:12px"></div></section>
+<section>
+<div class="split"><button class="ghost" id="prev" aria-label="Mês anterior">‹</button><b id="month"></b><button class="ghost" id="next" aria-label="Próximo mês">›</button></div>
+<div class="cal" id="cal"></div></section>
+<section><h2 id="dtitle"></h2><div id="mins"></div></section>
+<section><h2>Alongamentos do dia</h2><div id="list"></div>
+<div class="row"><input id="new" placeholder="Novo alongamento" maxlength="60"><button id="add">Adicionar</button></div></section>
+<section><h2>Como foi?</h2><input id="note" placeholder="Uma frase sobre a prática (opcional)"></section>
+<section><h2>Backup</h2><p class="mut">Os dados ficam só neste aparelho.</p>
+<button id="exp">Baixar backup</button> <button class="ghost" id="imp">Restaurar</button>
+<input type="file" id="file" accept=".json,application/json" hidden></section>
+</main>
+<script>
+const P=[["med","🧘 Meditação","#8b7cf6"],["yoga","🕉️ Yoga","#2cc4a6"],["along","🤸 Alongamento","#f5a65b"]];
+const KEY="pratica";
+let S={list:["Pescoço","Ombros","Peitoral na parede","Gato e vaca","Posterior da coxa","Quadril"],days:{}};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+const $=i=>document.getElementById(i);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("Não foi possível salvar neste navegador.")}};
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+let sel=iso(new Date()),view=new Date(sel+"T12:00");view.setDate(1);
+const day=k=>S.days[k]||{};
+const did=(d,p)=>d[p]>0||(p==="along"&&d.done&&d.done.length>0);
+const set=o=>{S.days[sel]={...day(sel),...o};save();draw()};
+function draw(){
+ const y=view.getFullYear(),m=view.getMonth(),pre=iso(view).slice(0,7);
+ const ks=Object.keys(S.days).filter(k=>k.startsWith(pre));
+ $("month").textContent=view.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ const total=ks.filter(k=>P.some(p=>did(S.days[k],p[0]))).length;$("sum").textContent=total+(total===1?" dia":" dias")+" de prática neste mês";
+ $("stats").innerHTML=P.map(([p,n,c])=>`<div><b style="color:${c}">${ks.filter(k=>did(S.days[k],p)).length}</b><span class="mut">${n}<br>${ks.reduce((s,k)=>s+(S.days[k][p]||0),0)} min</span></div>`).join("");
+ $("cal").innerHTML=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(d=>`<span class="mut">${d}</span>`).join("")+"<span></span>".repeat((view.getDay()+6)%7);
+ for(let i=1;i<=new Date(y,m+1,0).getDate();i++){
+  const k=iso(new Date(y,m,i,12)),b=document.createElement("button");
+  b.className=k===sel?"sel":"";
+  b.innerHTML=i+`<div class="dots">${P.filter(p=>did(day(k),p[0])).map(p=>`<i style="background:${p[2]}"></i>`).join("")}</div>`;
+  b.onclick=()=>{sel=k;draw()};$("cal").append(b);
+ }
+ const d=day(sel),done=d.done||[];
+ $("dtitle").textContent=new Date(sel+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+ $("mins").innerHTML="";
+ P.forEach(([p,n])=>{const r=document.createElement("label");r.className="row";
+  r.innerHTML=`<span style="flex:1">${n}</span><input type="number" min="0" inputmode="numeric" placeholder="min" style="width:90px">`;
+  const i=r.querySelector("input");i.value=d[p]||"";i.onchange=()=>set({[p]:Math.max(0,parseInt(i.value,10)||0)});$("mins").append(r)});
+ $("list").innerHTML="";
+ S.list.forEach((name,idx)=>{const r=document.createElement("div");r.className="ex";
+  r.innerHTML='<label><input type="checkbox"><span></span></label><button class="x">✕</button>';
+  r.querySelector("span").textContent=name;
+  const c=r.querySelector("input");c.checked=done.includes(name);
+  c.onchange=()=>set({done:c.checked?[...done,name]:done.filter(x=>x!==name)});
+  const x=r.querySelector("button");x.setAttribute("aria-label","Remover "+name);
+  x.onclick=()=>{if(confirm("Tirar da lista?")){S.list.splice(idx,1);save();draw()}};
+  $("list").append(r)});
+ $("note").value=d.note||"";
+}
+$("note").onchange=e=>set({note:e.target.value});
+$("add").onclick=()=>{const v=$("new").value.trim();if(v&&!S.list.includes(v)){S.list.push(v);save();$("new").value="";draw()}};
+$("prev").onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
+$("next").onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="backup pratica.json";a.click()};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.list)||!o.days)throw 0;S=o;save();draw()}catch(x){alert("Arquivo de backup inválido.")}e.target.value=""};
+draw();
+</script>
+</body>
+</html>
